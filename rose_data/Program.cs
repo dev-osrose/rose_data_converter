@@ -71,6 +71,8 @@ namespace rose_data
             new StringConverter(Config.RootDirectory);
             Console.WriteLine("Loading conversations and client scripts...");
             new EventConverter(Config.RootDirectory);
+            Console.WriteLine("Loading the zones' walls...");
+            new Walls.WallConverter(Config.RootDirectory);
             
 #if RELEASE
             Console.Write("Done extracting. Press any key to exit...\n");
