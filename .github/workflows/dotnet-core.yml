@@ -17,8 +17,8 @@ jobs:
       ReviseProject: ${{ github.workspace }}/Revise/Revise/Revise.csproj
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
+    - uses: actions/checkout@v5
       with:
         repository: dev-osrose/Revise
         # The Revise commit the converter is built against; bump it with
@@ -26,9 +26,11 @@ jobs:
         ref: 0a063367a0ac035f0e99aa10d468103afabcbae1
         path: Revise
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v5
       with:
-        global-json-file: global.json
+        # global.json asks for 10.0.0 rolling forward; the action would look
+        # for that exact SDK, which was never released (SDKs are 10.0.1xx).
+        dotnet-version: 10.0.x
     - name: Install dependencies
       run: dotnet restore
     - name: Build
