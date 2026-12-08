@@ -18,6 +18,7 @@ namespace rose_data.Walls
     public sealed class Floors
     {
         public const float Cell = 100f;
+        private const float FootRadius = 15f; // CObjCHAR_Collision AVATAR_FOOT_RADIUS
         private const float Steepest = 0.5878f; // cos(0.3 pi): the normal's z share on the steepest floor
         private readonly Ground ground;
         private readonly Dictionary<(int, int), List<float>> surfaces = new Dictionary<(int, int), List<float>>();
@@ -94,6 +95,17 @@ namespace rose_data.Walls
             var cell = ((int)MathF.Floor(x / Cell), (int)MathF.Floor(y / Cell));
             if (raised.TryGetValue(cell, out var z)) return z;
             return ground.At(x, y);
+        }
+
+        /// <summary>
+        /// Whether the floor at (x, y) is an object's top, more than the feet's
+        /// radius above the terrain: the client checks no slope there
+        /// (CObjCHAR_Collision::ApplySliding).
+        /// </summary>
+        public bool OnObject(float x, float y)
+        {
+            var cell = ((int)MathF.Floor(x / Cell), (int)MathF.Floor(y / Cell));
+            return raised.TryGetValue(cell, out var z) && ground.At(x, y) is float terrain && z > terrain + FootRadius;
         }
 
         private float At((int, int) cell)
