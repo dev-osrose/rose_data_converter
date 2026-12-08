@@ -26,6 +26,9 @@ namespace rose_data.Walls
     /// per line (x0, y0, x1, y1), in centimeters from the block's south-west
     /// corner (X * 16000, (64 - Y) * 16000). A line belongs to the block its
     /// middle is in.
+    ///
+    /// Also srv_data/steep.json: per zone and map block, the terrain too steep
+    /// to climb (see <see cref="SteepGround"/>), which needs the same floors.
     /// </summary>
     public sealed class WallConverter
     {
@@ -39,13 +42,17 @@ namespace rose_data.Walls
             if (zones == null) return;
             var special = new PlacedModels("3DDATA/SPECIAL/LIST_DECO_SPECIAL.ZSC");
             var output = new List<object>();
+            var steepOutput = new List<object>();
             var total = 0;
+            var steepTotal = 0;
             for (var i = 0; i < zones.RowCount; i++)
             {
                 var row = zones[i];
                 if (!row[2].Contains(".zon", StringComparison.OrdinalIgnoreCase)) continue;
-                var blocks = Zone(row, special);
+                var blocks = Zone(row, special, out var steep, out var steepQuads);
                 if (blocks == null) continue;
+                if (steep.Count > 0) steepOutput.Add(new { Id = i, Blocks = steep });
+                steepTotal += steepQuads;
                 var lines = new List<object>();
                 foreach (var (key, cut) in blocks)
                 {
@@ -56,13 +63,17 @@ namespace rose_data.Walls
             }
             File.WriteAllText("srv_data/walls.json", JsonConvert.SerializeObject(output));
             Console.WriteLine($"walls: {total} wall lines in {output.Count} zones");
+            File.WriteAllText("srv_data/steep.json", JsonConvert.SerializeObject(steepOutput));
+            Console.WriteLine($"steep: {steepTotal} quads too steep to climb in {steepOutput.Count} zones");
         }
 
-        // Per map block, the wall lines whose middle is in it; null for a
-        // zone that cannot be loaded.
+        // Per map block, the wall lines whose middle is in it, and its steep
+        // quads; null for a zone that cannot be loaded.
         private static SortedDictionary<(int, int), HashSet<(short, short, short, short)>> Zone(DataRow row,
-            PlacedModels special)
+            PlacedModels special, out List<object> steep, out int steepQuads)
         {
+            steep = new List<object>();
+            steepQuads = 0;
             var zonePath = GamePath.Resolve(row[2]);
             var directory = Path.GetDirectoryName(zonePath);
             var zone = new ZoneFile();
@@ -105,6 +116,14 @@ namespace rose_data.Walls
             Each(maps, objects, buildings, special, (models, id, block, at) =>
                 models.Triangles(id, at, block.Rotation, block.Scale, (a, b, c, _) => floors.Add(a, b, c)));
             floors.Settle();
+            var keys = new List<(int, int)>(ground.Blocks.Keys);
+            keys.Sort();
+            foreach (var key in keys)
+            {
+                if (SteepGround.Pack(key.Item1, key.Item2, ground.Blocks[key], floors) is not var (packed, count)) continue;
+                steep.Add(new { X = key.Item1, Y = key.Item2, Steep = packed });
+                steepQuads += count;
+            }
             var blocks = new SortedDictionary<(int, int), HashSet<(short, short, short, short)>>();
             Each(maps, objects, buildings, special, (models, id, block, at) =>
                 Place(models, id, block, at, floors, blocks));

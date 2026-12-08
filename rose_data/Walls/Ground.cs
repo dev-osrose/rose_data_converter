@@ -21,6 +21,9 @@ namespace rose_data.Walls
             blocks[(blockX, blockY)] = heights;
         }
 
+        /// <summary>The heightmaps by map block (X, Y as in the file names).</summary>
+        public IReadOnlyDictionary<(int, int), HeightmapFile> Blocks => blocks;
+
         /// <summary>
         /// The terrain height at (x, y), between the four heights around it;
         /// null off the zone's heightmaps.
