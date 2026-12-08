@@ -12,19 +12,26 @@ namespace rose_data
         [Option('r', "root", Required = true, HelpText = "Set 3DDATA root directory.")]
         public string Root { get; set; }
     }
+
+    public static class Config
+    {
+        public static bool Verbose { get; set; }
+        public static string RootDirectory { get; set; }
+        public static MotionList AnimationList { get; set; }
+        public static AiList AiList { get; set; }
+    }
     
     class Program
     {
 
         static void Main(string[] args)
         {
-            var StbRoot = "";
             Parser.Default.ParseArguments<Options>(args)
                 .WithParsed<Options>(o =>
                 {
                     if (o.Root.Length > 0)
                     {
-                        StbRoot = o.Root;
+                        Config.RootDirectory = o.Root;
                     }
                     
                     if (o.Verbose)
@@ -33,18 +40,39 @@ namespace rose_data
                     }
                 });
             
-            if (StbRoot.Length == 0)
+            if (Config.RootDirectory.Length == 0)
             {
                 Console.Write("Root directory required\n");
                 return;
             }
             
-            var skillConverter = new SkillConverter(StbRoot);
-            var itemConverter = new ItemConverter(StbRoot);
-            // (new FileInfo("srv_data\\npc_db.json")).Directory.Create();
-            // var npcConverter = new NpcConverter(StbRoot);
-            // (new FileInfo("srv_data\\zone_db.json")).Directory.Create();
-            // var zoneConverter = new ZoneConverter(StbRoot);
+            Console.WriteLine("Loading animations...");
+            Config.AnimationList = new MotionList(Config.RootDirectory);
+            Console.WriteLine("Loading ai lists...");
+            Config.AiList = new AiList(Config.RootDirectory);
+            Console.WriteLine("Loading skills...");
+            var skillConverter = new SkillConverter(Config.RootDirectory);
+            Console.WriteLine("Loading items...");
+            var itemConverter = new ItemConverter(Config.RootDirectory);
+            Console.WriteLine("Loading npcs...");
+            var npcConverter = new NpcConverter(Config.RootDirectory);
+            Console.WriteLine("Loading zones...");
+            var zoneConverter = new ZoneConverter(Config.RootDirectory);
+            Console.WriteLine("Loading weapon motion types...");
+            new MotionTypeConverter(Config.RootDirectory);
+            Console.WriteLine("Loading NPC motions...");
+            new NpcMotionConverter(Config.RootDirectory);
+            Console.WriteLine("Loading AI scripts...");
+            new AiConverter(Config.AiList.AiFileList);
+            Console.WriteLine("Loading skill points, grades and drop tables...");
+            new TableConverter(Config.RootDirectory);
+            Console.WriteLine("Loading quest scripts...");
+            new QuestConverter(Config.RootDirectory);
+            new StringConverter(Config.RootDirectory);
+            Console.WriteLine("Loading conversations and client scripts...");
+            new EventConverter(Config.RootDirectory);
+            Console.WriteLine("Loading the zones' walls...");
+            new Walls.WallConverter(Config.RootDirectory);
             
 #if RELEASE
             Console.Write("Done extracting. Press any key to exit...\n");

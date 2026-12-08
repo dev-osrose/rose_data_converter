@@ -7,8 +7,6 @@ namespace rose_data.Data
 {
     public class Item
     {
-        #region Structs
-
         public struct Requirement
         {
             public Requirement(int type, int value) : this()
@@ -42,10 +40,6 @@ namespace rose_data.Data
             public int Type { get; set; }
             public int Value { get; set; }
         }
-
-        #endregion
-
-        #region Private Fields
 
         private int _basePrice;
         private double _priceRate;
@@ -92,8 +86,9 @@ namespace rose_data.Data
         private int _learnSkill;
         private int _useSkill;
         private int _useEffect;
+        private int _eventId;
         private int _useSound;
-        private int _useCooldown;
+        private int _useCooldown; // USEITME_STATUS_STB
         private int _delayTimeType;
 
         private int _delayTimeTick;
@@ -108,10 +103,6 @@ namespace rose_data.Data
         // start ItemType.Natural
         private int _bulletId;
         // end ItemType.Natural
-
-        #endregion
-
-        #region Enums
 
         public enum ItemType
         {
@@ -143,10 +134,6 @@ namespace rose_data.Data
             AllowBankStorage,
             MaxItemRestrictions
         }
-
-        #endregion
-
-        #region Properties
 
         public int Id { get; set; }
 
@@ -259,6 +246,11 @@ namespace rose_data.Data
             get => _attack;
             set => _attack = value;
         }
+
+        /// <summary>
+        /// Weapons: column of motion_types.json naming its motions.
+        /// </summary>
+        public int MotionType { get; set; }
 
         public int AttackSpeed
         {
@@ -402,6 +394,13 @@ namespace rose_data.Data
 
         public string Script { get; private set; }
 
+        /// <summary>Kind 316: the LIST_EVENT row its use opens.</summary>
+        public int EventId
+        {
+            get => _eventId;
+            set => _eventId = value;
+        }
+
         public int UseEffect
         {
             get => _useEffect;
@@ -414,7 +413,11 @@ namespace rose_data.Data
             set => _useSound = value;
         }
 
-        public int UseCooldown
+        /// <summary>
+        /// Consumables: the row of status_db.json the item applies over time
+        /// (USEITME_STATUS_STB, game column 24); 0 for an instant effect.
+        /// </summary>
+        public int StatusId
         {
             get => _useCooldown;
             set => _useCooldown = value;
@@ -431,6 +434,28 @@ namespace rose_data.Data
             get => _delayTimeTick;
             set => _delayTimeTick = value;
         }
+
+        // Ride parts (LIST_PAT, type 14). Game column c is row[c + 1].
+        /// <summary>Which ride slot it mounts in (PAT_ITEM_PART_IDX): 0 body,
+        /// 1 engine, 2 legs, 3 ability, 4 arms.</summary>
+        public int PartIndex { get; set; }
+        /// <summary>Which cart it belongs to (PAT_ITEM_PART_TYPE): 21 cart, 31
+        /// castle gear.</summary>
+        public int PartType { get; set; }
+        /// <summary>PAT_ITEM_PART_VER: a part fits a body of this version or
+        /// newer.</summary>
+        public int PartVersion { get; set; }
+        /// <summary>An engine's fuel when full (PAT_ITEM_MAX_FUEL).</summary>
+        public int MaxFuel { get; set; }
+        /// <summary>Fuel an engine uses each time (PAT_ITEM_USE_FUEL_RATE).</summary>
+        public int FuelUse { get; set; }
+        /// <summary>The cart's health this part adds (PAT_ITEM_HP).</summary>
+        public int CartHp { get; set; }
+        /// <summary>The job set (LIST_CLASS row) that may mount it
+        /// (PAT_ITEM_EQUIP_REQUIRE_CLASS).</summary>
+        public int RequiredClass { get; set; }
+        /// <summary>An ability part's kind (PAT_ITEM_ABILITY_TYPE): 1 a seat.</summary>
+        public int AbilityType { get; set; }
 
         public int GemIcon
         {
@@ -450,18 +475,16 @@ namespace rose_data.Data
             set => _bulletId = value;
         }
 
-        #endregion
-
         public Item(int id, int type)
         {
             Id = id;
             Type = (ItemType) type;
         }
 
-        public void Load(DataRow row, StringTableRow strTableRow)
+        public void Load(DataRow row, StringTableRow? strTableRow)
         {
-            Name = strTableRow.GetText();
-            Description = strTableRow.GetDescription();
+            Name = strTableRow?.GetText();
+            Description = strTableRow?.GetDescription();
 
             int.TryParse(row[4], out var usage);
             int.TryParse(row[5], out var type);
@@ -553,6 +576,10 @@ namespace rose_data.Data
                     {
                         int.TryParse(row[31], out _jemSlots);
                         int.TryParse(row[34], out _range);
+                        // WEAPON_MOTION_TYPE: the column of TYPE_MOTION.STB
+                        // that names this weapon's motions.
+                        int.TryParse(row[35], out var motionType);
+                        MotionType = motionType;
                         int.TryParse(row[36], out _attack);
                         int.TryParse(row[37], out _attackSpeed);
                         int.TryParse(row[38], out _isMagic);
@@ -583,16 +610,18 @@ namespace rose_data.Data
                         int.TryParse(row[19], out _needStatValue);
                         int.TryParse(row[20], out _addStatType);
                         int.TryParse(row[21], out _addStatValue);
-                        int.TryParse(row[20], out _learnSkill);
+                        // USEITEM_SCROLL_LEARN_SKILL and _USE_SKILL are both
+                        // USEITEM_ADD_DATA_VALUE, game column 20.
+                        int.TryParse(row[21], out _learnSkill);
                         int.TryParse(row[21], out _useSkill);
 
                         // int.TryParse(row[22], out _script);
                         Script = row[22];
 
+                        // Game column 22: an event item's conversation
+                        // (LIST_EVENT row, see event_db.json), others' effect.
                         if (SubType == 316)
-                        {
-                            int.TryParse(row[23], out var conFileIdx); // Need to load con file and export it now?}
-                        }
+                            int.TryParse(row[23], out _eventId);
                         else
                             int.TryParse(row[23], out _useEffect);
 
@@ -622,6 +651,34 @@ namespace rose_data.Data
                     case ItemType.Natural:
                     {
                         int.TryParse(row[18], out _bulletId);
+                        break;
+                    }
+                    case ItemType.MountParts:
+                    {
+                        // LIST_PAT is not laid out as the other equipment:
+                        // what the generic columns above read here is fuel,
+                        // the part's cart and version.
+                        int Cell(int column)
+                        {
+                            try { return int.TryParse(row[column + 1], out var v) ? v : 0; }
+                            catch (ArgumentOutOfRangeException) { return 0; }
+                        }
+                        _defense = 0;
+                        _resistances = 0;
+                        _equipableJobs = 0;
+                        RequiredUnions = new List<int>();
+                        PartIndex = Cell(2);
+                        PartType = Cell(16);
+                        PartVersion = Cell(17);
+                        MaxFuel = Cell(31);
+                        FuelUse = Cell(32);
+                        _movementSpeed = Cell(33);
+                        _range = Cell(35);
+                        _attack = Cell(36);
+                        _attackSpeed = Cell(37);
+                        CartHp = Cell(67);
+                        RequiredClass = Cell(68);
+                        AbilityType = Cell(70);
                         break;
                     }
                 }
