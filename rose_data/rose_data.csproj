@@ -12,9 +12,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <!-- The dev-osrose fork of Revise (github.com/dev-osrose/Revise), which
-           reads the ZMO frame events. Expected at ~/git/raven/Revise; pass
-           -p:ReviseProject=<path to Revise.csproj> to use another checkout. -->
       <ProjectReference Include="$(ReviseProject)" />
     </ItemGroup>
 
